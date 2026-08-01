@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CivicFix — Dept. of Public Works</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<style>
+  :root{
+    --asphalt:#1c1f22;
+    --asphalt-2:#26292d;
+    --concrete:#eeece6;
+    --paper:#fffdf9;
+    --ink:#23262a;
+    --ink-soft:#5b5f63;
+    --line:#d8d3c8;
+    --safety-yellow:#f5b700;
+    --signal-red:#c94433;
+    --signal-amber:#e08e00;
+    --signal-green:#3f8a5a;
+    --utility-blue:#33628f;
+    --pothole:#8a6240;
+    --streetlight:#c9960c;
+    --garbage:#3f8a5a;
+    --leak:#33628f;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--concrete);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:28px 28px;
+    background-position:-1px -1px;
+  }
+  .mono{font-family:"SF Mono",SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;}
+  .stencil{
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    font-weight:800;
+  }
+
+  /* ---------- Header ---------- */
+  header.topbar{
+    background:var(--asphalt);
+    color:var(--concrete);
+    padding:14px 20px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+    border-bottom:6px solid var(--safety-yellow);
+    background-image:repeating-linear-gradient(135deg, rgba(255,255,255,0.03) 0 10px, transparent 10px 20px);
+  }
+  .brand{display:flex; align-items:center; gap:12px;}
+  .brand-mark{
+    width:38px;height:38px;border-radius:4px;
+    background:var(--safety-yellow);
+    color:var(--asphalt);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:900; font-size:18px; flex-shrink:0;
+  }
+  .brand-text .stencil{font-size:19px; line-height:1.1;}
+  .brand-text .sub{font-size:10.5px; letter-spacing:0.14em; color:#b9bcc0; text-transform:uppercase;}
+  nav.tabs{display:flex; gap:6px; flex-wrap:wrap;}
+  nav.tabs button{
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.25);
+    color:var(--concrete);
+    padding:9px 16px;
+    font-size:12.5px;
+    cursor:pointer;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    font-weight:700;
+    border-radius:3px;
+    transition:all .15s ease;
+  }
+  nav.tabs button:hover{border-color:var(--safety-yellow);}
+  nav.tabs button.active{
+    background:var(--safety-yellow);
+    color:var(--asphalt);
+    border-color:var(--safety-yellow);
+  }
+  nav.tabs button:focus-visible{outline:2px solid #fff; outline-offset:2px;}
+
+  main{max-width:1180px; margin:0 auto; padding:26px 18px 70px;}
+  .view{display:none;}
+  .view.active{display:block; animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;}}
+
+  .panel-head{margin-bottom:18px;}
+  .eyebrow{
+    font-size:11px; letter-spacing:0.14em; text-transform:uppercase;
+    color:var(--ink-soft); font-weight:700; margin:0 0 4px;
+  }
+  h1{margin:0; font-size:26px;}
+  h2{margin:0 0 4px; font-size:20px;}
+  p.lede{color:var(--ink-soft); font-size:14px; max-width:60ch; margin:8px 0 0;}
+
+  /* ---------- Cards / tickets ---------- */
+  .grid-2{display:grid; grid-template-columns:1.1fr 0.9fr; gap:20px;}
+  @media (max-width:860px){.grid-2{grid-template-columns:1fr;}}
+
+  .card{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:20px;
+    box-shadow:0 1px 0 rgba(0,0,0,0.04);
+  }
+
+  .field{margin-bottom:16px;}
+  .field label{
+    display:block; font-size:11.5px; text-transform:uppercase; letter-spacing:0.08em;
+    font-weight:700; color:var(--ink-soft); margin-bottom:6px;
+  }
+  .field textarea, .field input[type=text], .field input[type=number]{
+    width:100%; border:1px solid var(--line); border-radius:4px; padding:10px 11px;
+    font-size:14px; font-family:inherit; background:#fff; color:var(--ink);
+  }
+  .field textarea{resize:vertical; min-height:64px;}
+  .field input:focus, .field textarea:focus, button:focus-visible{
+    outline:2px solid var(--utility-blue); outline-offset:1px;
+  }
+
+  .upload-zone{
+    border:2px dashed var(--line);
+    border-radius:6px;
+    padding:22px;
+    text-align:center;
+    cursor:pointer;
+    background:#faf9f5;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .upload-zone:hover{border-color:var(--utility-blue); background:#f3f6f9;}
+  .upload-zone .icon{font-size:26px; margin-bottom:6px;}
+  .upload-zone .hint{font-size:12px; color:var(--ink-soft); margin-top:4px;}
+  #photoInput{display:none;}
+  #previewWrap{display:none; margin-top:14px;}
+  #previewImg{width:100%; max-height:220px; object-fit:cover; border-radius:5px; border:1px solid var(--line);}
+
+  .btn{
+    border:none; border-radius:4px; padding:11px 18px; font-size:13.5px;
+    font-weight:700; letter-spacing:0.03em; cursor:pointer; text-transform:uppercase;
+  }
+  .btn-primary{background:var(--asphalt); color:#fff;}
+  .btn-primary:hover{background:#000;}
+  .btn-primary:disabled{background:#a9adb1; cursor:not-allowed;}
+  .btn-ghost{background:transparent; border:1px solid var(--line); color:var(--ink);}
+  .btn-ghost:hover{border-color:var(--ink);}
+  .btn-block{width:100%;}
+  .btn-sm{padding:7px 12px; font-size:11.5px;}
+
+  /* detection */
+  #detectBox{display:none; margin-top:14px; border-top:1px dashed var(--line); padding-top:14px;}
+  .detect-status{font-size:12.5px; color:var(--ink-soft); margin-bottom:10px;}
+  .cat-choices{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .cat-choice{
+    border:1px solid var(--line); border-radius:5px; padding:10px; cursor:pointer;
+    background:#fff; text-align:left; position:relative;
+  }
+  .cat-choice.selected{border-color:var(--ink); background:#faf9f5; box-shadow:inset 0 0 0 1px var(--ink);}
+  .cat-choice .cname{font-weight:700; font-size:13px; display:flex; align-items:center; gap:6px;}
+  .cat-choice .bar-track{height:5px; background:var(--line); border-radius:3px; margin-top:8px; overflow:hidden;}
+  .cat-choice .bar-fill{height:100%; border-radius:3px;}
+  .cat-choice .conf{font-size:11px; color:var(--ink-soft); margin-top:4px;}
+  .swatch{width:10px; height:10px; border-radius:2px; display:inline-block;}
+
+  .disclosure{
+    font-size:11.5px; color:var(--ink-soft); background:#faf9f5; border:1px solid var(--line);
+    border-radius:4px; padding:9px 11px; margin-top:12px; line-height:1.5;
+  }
+
+  .loc-row{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .loc-status{font-size:12.5px; color:var(--ink-soft);}
+  .loc-status.ok{color:var(--signal-green); font-weight:700;}
+  .manual-loc{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;}
+
+  .priority-preview{
+    display:flex; align-items:center; justify-content:space-between;
+    border:1px solid var(--line); border-radius:5px; padding:12px 14px; margin:16px 0;
+    background:#faf9f5;
+  }
+  .priority-preview .plabel{font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--ink-soft); font-weight:700;}
+  .pill{
+    display:inline-flex; align-items:center; gap:6px; padding:4px 11px; border-radius:20px;
+    font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.05em; color:#fff;
+  }
+
+  /* ticket preview on the right */
+  .ticket{
+    background:var(--paper); border:1px solid var(--line); border-radius:6px;
+    position:relative; overflow:hidden;
+  }
+  .ticket-head{
+    background:var(--asphalt); color:#fff; padding:14px 18px;
+    display:flex; justify-content:space-between; align-items:baseline;
+  }
+  .ticket-head .tno{font-size:11px; letter-spacing:0.08em; opacity:0.75;}
+  .ticket-body{padding:18px;}
+  .ticket-photo{width:100%; height:150px; object-fit:cover; border-radius:5px; background:#e4e1d8; border:1px solid var(--line);}
+  .ticket-photo.empty{display:flex; align-items:center; justify-content:center; color:var(--ink-soft); font-size:12px;}
+  .ticket-meta{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
+  .tag{
+    font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;
+    padding:4px 9px; border-radius:3px; border:1px solid var(--line); color:var(--ink-soft);
+  }
+  .ticket-desc{font-size:13px; color:var(--ink-soft); margin-top:12px; line-height:1.5;}
+  .perf{
+    height:0; border-top:2px dashed var(--line); margin:0 18px; position:relative;
+  }
+  .perf:before, .perf:after{
+    content:""; position:absolute; top:-8px; width:16px; height:16px; background:var(--concrete);
+    border-radius:50%; border:1px solid var(--line);
+  }
+  .perf:before{left:-26px;} .perf:after{right:-26px;}
+
+  /* ---------- Map view ---------- */
+  #mapView .card{padding:0; overflow:hidden;}
+  .map-toolbar{
+    display:flex; gap:8px; flex-wrap:wrap; padding:14px 16px; border-bottom:1px solid var(--line);
+    align-items:center; background:#faf9f5;
+  }
+  .chip{
+    display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:20px;
+    padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer; background:#fff; user-select:none;
+  }
+  .chip.off{opacity:0.4;}
+  #map{height:520px; width:100%;}
+  .legend-note{font-size:11px; color:var(--ink-soft); padding:10px 16px; border-top:1px solid var(--line);}
+
+  /* ---------- Ledger view ---------- */
+  .ledger-toolbar{
+    display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px; justify-content:space-between;
+  }
+  .filters{display:flex; gap:8px; flex-wrap:wrap;}
+  select.filter-select{
+    border:1px solid var(--line); border-radius:4px; padding:8px 10px; font-size:12.5px;
+    background:#fff; text-transform:uppercase; letter-spacing:0.03em; font-weight:700; color:var(--ink);
+  }
+  .admin-toggle{display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; color:var(--ink-soft);}
+  .switch{width:36px; height:20px; border-radius:20px; background:var(--line); position:relative; cursor:pointer; transition:.15s;}
+  .switch.on{background:var(--signal-green);}
+  .switch .knob{width:16px; height:16px; border-radius:50%; background:#fff; position:absolute; top:2px; left:2px; transition:.15s;}
+  .switch.on .knob{left:18px;}
+
+  .ledger-list{display:flex; flex-direction:column; gap:12px;}
+  .row-card{
+    display:grid; grid-template-columns:64px 1fr auto auto; gap:14px; align-items:center;
+    background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:12px 14px;
+  }
+  @media (max-width:700px){.row-card{grid-template-columns:48px 1fr; grid-template-rows:auto auto;}}
+  .row-thumb{width:64px; height:64px; border-radius:4px; object-fit:cover; background:#e4e1d8; border:1px solid var(--line);}
+  .row-thumb.empty{display:flex; align-items:center; justify-content:center; font-size:20px;}
+  .row-main .rtitle{font-weight:700; font-size:14px; display:flex; gap:8px; align-items:center;}
+  .row-main .rmeta{font-size:11.5px; color:var(--ink-soft); margin-top:3px;}
+  .row-main .rdesc{font-size:12.5px; color:var(--ink-soft); margin-top:4px; max-width:52ch;}
+  .row-status{display:flex; flex-direction:column; align-items:flex-start; gap:6px;}
+  .status-select{border:1px solid var(--line); border-radius:4px; padding:6px 8px; font-size:11.5px; font-weight:700; text-transform:uppercase;}
+  .row-actions{display:flex; flex-direction:column; gap:6px; align-items:flex-end;}
+  .upvote{background:#faf9f5; border:1px solid var(--line); border-radius:4px; padding:6px 10px; font-size:12px; font-weight:700; cursor:pointer; display:flex; gap:6px; align-items:center;}
+  .upvote:hover{border-color:var(--ink);}
+
+  .empty-state{
+    text-align:center; padding:50px 20px; color:var(--ink-soft); border:1px dashed var(--line); border-radius:6px; background:#faf9f5;
+  }
+  .empty-state .big{font-size:30px; margin-bottom:8px;}
+
+  .toast{
+    position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--asphalt); color:#fff; padding:12px 20px; border-radius:5px; font-size:13px;
+    font-weight:700; opacity:0; pointer-events:none; transition:.25s ease; z-index:999;
+    border-left:4px solid var(--safety-yellow);
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  ::-webkit-scrollbar{width:10px; height:10px;}
+  ::-webkit-scrollbar-thumb{background:var(--line); border-radius:5px;}
+
+  .leaflet-popup-content{font-family:inherit; font-size:12.5px;}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">CF</div>
+    <div class="brand-text">
+      <div class="stencil">CivicFix</div>
+      <div class="sub">Public Infrastructure Reporting</div>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-view="reportView" class="active">📷 Report</button>
+    <button data-view="mapView">🗺 Map</button>
+    <button data-view="ledgerView">📋 Ledger</button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ============ REPORT VIEW ============ -->
+  <section class="view active" id="reportView">
+    <div class="panel-head">
+      <p class="eyebrow">New Field Report</p>
+      <h1>Report a problem</h1>
+      <p class="lede">Upload a photo, confirm the category, and drop a pin. Your report goes straight to the public ledger.</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="field">
+          <label>1 · Photo</label>
+          <div class="upload-zone" id="uploadZone">
+            <div class="icon">📤</div>
+            <div class="stencil" style="font-size:13px;">Click to upload a photo</div>
+            <div class="hint">JPG or PNG · the issue should be clearly visible</div>
+          </div>
+          <input type="file" id="photoInput" accept="image/*">
+          <div id="previewWrap">
+            <img id="previewImg" alt="Uploaded photo preview">
+          </div>
+
+          <div id="detectBox">
+            <div class="detect-status" id="detectStatus">Analyzing image…</div>
+            <div class="cat-choices" id="catChoices"></div>
+            <div class="disclosure">This prototype guesses the category from basic image color/brightness patterns, then asks you to confirm it — it's a stand-in for a trained vision model (e.g. a fine-tuned YOLO or MobileNet classifier) that a production build would call instead.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>2 · Location</label>
+          <div class="loc-row">
+            <button class="btn btn-ghost btn-sm" id="captureLocBtn">📍 Use my current location</button>
+            <span class="loc-status" id="locStatus">No location captured yet</span>
+          </div>
+          <div class="manual-loc">
+            <input type="number" step="0.0001" id="latInput" placeholder="Latitude">
+            <input type="number" step="0.0001" id="lngInput" placeholder="Longitude">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>3 · Description <span style="font-weight:400; text-transform:none; color:var(--ink-soft);">(optional, helps set priority)</span></label>
+          <textarea id="descInput" placeholder="E.g. 'Deep pothole on the main road near the school gate, cars swerving to avoid it.'"></textarea>
+        </div>
+
+        <div class="priority-preview">
+          <span class="plabel">Assigned priority</span>
+          <span class="pill" id="priorityPill" style="background:#a9adb1;">— pick a category —</span>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="submitBtn" disabled>Submit report</button>
+      </div>
+
+      <!-- ticket preview -->
+      <div>
+        <p class="eyebrow" style="margin-bottom:8px;">Live preview</p>
+        <div class="ticket">
+          <div class="ticket-head">
+            <span class="stencil" style="font-size:14px;">Work Order</span>
+            <span class="tno mono" id="previewTicketNo">CF-—</span>
+          </div>
+          <div class="ticket-body">
+            <div class="ticket-photo empty" id="ticketPhotoWrap">No photo yet</div>
+            <div class="ticket-meta" id="ticketMeta">
+              <span class="tag">Category: —</span>
+              <span class="tag">Priority: —</span>
+            </div>
+            <div class="ticket-desc" id="ticketDescPreview">Fill in the form to build your report.</div>
+          </div>
+          <div class="perf"></div>
+          <div class="ticket-body" style="padding-top:14px;">
+            <div class="ticket-desc mono" id="ticketLocPreview" style="margin-top:0;">Location: not set</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MAP VIEW ============ -->
+  <section class="view" id="mapView">
+    <div class="panel-head">
+      <p class="eyebrow">City-wide View</p>
+      <h1>Live report map</h1>
+      <p class="lede">Every submitted report, plotted where it was reported. Toggle categories to filter the map.</p>
+    </div>
+    <div class="card">
+      <div class="map-toolbar" id="mapChips"></div>
+      <div id="map"></div>
+      <div class="legend-note">Markers colored by category · click a marker for details, status, and upvotes.</div>
+    </div>
+  </section>
+
+  <!-- ============ LEDGER VIEW ============ -->
+  <section class="view" id="ledgerView">
+    <div class="panel-head">
+      <p class="eyebrow">Public Record</p>
+      <h1>Complaint ledger</h1>
+      <p class="lede">Every report ever filed, sorted newest first. Upvote reports that affect you too — it feeds into priority.</p>
+    </div>
+
+    <div class="ledger-toolbar">
+      <div class="filters">
+        <select class="filter-select" id="filterCategory">
+          <option value="all">All categories</option>
+          <option value="Pothole">Pothole</option>
+          <option value="Broken Streetlight">Broken Streetlight</option>
+          <option value="Garbage">Garbage</option>
+          <option value="Water Leakage">Water Leakage</option>
+        </select>
+        <select class="filter-select" id="filterStatus">
+          <option value="all">All statuses</option>
+          <option value="Reported">Reported</option>
+          <option value="Acknowledged">Acknowledged</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+        <select class="filter-select" id="filterPriority">
+          <option value="all">All priorities</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+      </div>
+      <div class="admin-toggle">
+        Admin mode
+        <div class="switch" id="adminSwitch"><div class="knob"></div></div>
+      </div>
+    </div>
+
+    <div class="ledger-list" id="ledgerList"></div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  // ---------------- Config ----------------
+  var CATEGORIES = {
+    "Pothole":            { color:"#8a6240", icon:"🕳️", base:2 },
+    "Broken Streetlight":  { color:"#c9960c", icon:"💡", base:1 },
+    "Garbage":             { color:"#3f8a5a", icon:"🗑️", base:1 },
+    "Water Leakage":       { color:"#33628f", icon:"💧", base:2 }
+  };
+  var PRIORITY_COLOR = { High:"#c94433", Medium:"#e08e00", Low:"#3f8a5a" };
+  var STATUS_ORDER = ["Reported","Acknowledged","In Progress","Resolved"];
+  var URGENT_WORDS = ["school","hospital","highway","main road","children","accident","flood","fire","emergency","busy","hospital road","market"];
+  var STORAGE_KEY = "civicfix:reports";
+
+  var state = {
+    reports: [],
+    photoDataUrl: null,
+    detectedCategory: null,
+    detectedConfidences: null,
+    selectedCategory: null,
+    lat: null,
+    lng: null,
+    adminMode: false,
+    mapFilters: { "Pothole":true, "Broken Streetlight":true, "Garbage":true, "Water Leakage":true },
+    map: null,
+    markers: []
+  };
+
+  // ---------------- Utilities ----------------
+  function $(id){ return document.getElementById(id); }
+  function toast(msg){
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast._h);
+    toast._h = setTimeout(function(){ t.classList.remove("show"); }, 2400);
+  }
+  function ticketId(seedDate){
+    var d = seedDate ? new Date(seedDate) : new Date();
+    var rand = Math.floor(1000 + Math.random()*9000);
+    return "CF-" + d.getFullYear() + "-" + rand;
+  }
+  function fmtDate(iso){
+    var d = new Date(iso);
+    return d.toLocaleDateString(undefined,{month:"short",day:"numeric"}) + " · " + d.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"});
+  }
+
+  // ---------------- Tabs ----------------
+  document.querySelectorAll("#tabs button").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      document.querySelectorAll("#tabs button").forEach(function(b){ b.classList.remove("active"); });
+      document.querySelectorAll(".view").forEach(function(v){ v.classList.remove("active"); });
+      btn.classList.add("active");
+      $(btn.dataset.view).classList.add("active");
+      if(btn.dataset.view === "mapView"){ setTimeout(initMapIfNeeded, 30); }
+    });
+  });
+
+  // ---------------- Photo upload + heuristic "detection" ----------------
+  $("uploadZone").addEventListener("click", function(){ $("photoInput").click(); });
+  $("photoInput").addEventListener("change", function(e){
+    var file = e.target.files[0];
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev){
+      state.photoDataUrl = ev.target.result;
+      $("previewImg").src = state.photoDataUrl;
+      $("previewWrap").style.display = "block";
+      runDetection(state.photoDataUrl);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  function runDetection(dataUrl){
+    $("detectBox").style.display = "block";
+    $("detectStatus").textContent = "Analyzing image…";
+    $("catChoices").innerHTML = "";
+    var img = new Image();
+    img.onload = function(){
+      var canvas = document.createElement("canvas");
+      var w = canvas.width = 60, h = canvas.height = 60;
+      var ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      var data = ctx.getImageData(0,0,w,h).data;
+
+      var sumR=0,sumG=0,sumB=0, brightSum=0, brownish=0, greenish=0, blueish=0, greyish=0, n=0;
+      for(var i=0; i<data.length; i+=4){
+        var r=data[i], g=data[i+1], b=data[i+2];
+        sumR+=r; sumG+=g; sumB+=b; n++;
+        var bright = (r+g+b)/3;
+        brightSum += bright;
+        var maxc = Math.max(r,g,b), minc = Math.min(r,g,b);
+        var sat = maxc - minc;
+        if(sat < 18){ greyish++; }
+        else if(b > r && b > g){ blueish++; }
+        else if(g > r && g > b){ greenish++; }
+        else if(r > b && g > b){ brownish++; }
+      }
+      var avgBright = brightSum / n; // 0-255
+      var fracGrey = greyish/n, fracBlue = blueish/n, fracGreen = greenish/n, fracBrown = brownish/n;
+
+      // heuristic scores 0-1
+      var scores = {
+        "Pothole": clamp(0.35 + fracGrey*0.9 + fracBrown*0.3 - fracBlue*0.3, 0, 1),
+        "Broken Streetlight": clamp(0.25 + (avgBright < 90 ? 0.55 : 0.05) + fracGrey*0.2, 0, 1),
+        "Garbage": clamp(0.3 + fracGreen*0.6 + fracBrown*0.4 - fracBlue*0.2, 0, 1),
+        "Water Leakage": clamp(0.25 + fracBlue*1.1 - fracGreen*0.2, 0, 1)
+      };
+      // normalize to look like confidences
+      var total = 0; for(var k in scores){ total += scores[k]; }
+      var conf = {};
+      for(var k2 in scores){ conf[k2] = Math.round((scores[k2]/total) * 100); }
+
+      state.detectedConfidences = conf;
+      var top = Object.keys(conf).sort(function(a,b){ return conf[b]-conf[a]; })[0];
+      state.detectedCategory = top;
+      state.selectedCategory = top;
+
+      setTimeout(function(){
+        $("detectStatus").innerHTML = "Best guess: <strong>" + top + "</strong> — tap to confirm or pick a different category.";
+        renderCatChoices();
+        updateLivePreview();
+      }, 500);
+    };
+    img.src = dataUrl;
+  }
+  function clamp(v,lo,hi){ return Math.max(lo, Math.min(hi, v)); }
+
+  function renderCatChoices(){
+    var wrap = $("catChoices");
+    wrap.innerHTML = "";
+    var conf = state.detectedConfidences || {};
+    Object.keys(CATEGORIES).forEach(function(cat){
+      var c = CATEGORIES[cat];
+      var pct = conf[cat] !== undefined ? conf[cat] : 0;
+      var div = document.createElement("button");
+      div.type = "button";
+      div.className = "cat-choice" + (state.selectedCategory === cat ? " selected" : "");
+      div.innerHTML =
+        '<div class="cname"><span class="swatch" style="background:' + c.color + '"></span>' + c.icon + ' ' + cat + '</div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%; background:' + c.color + '"></div></div>' +
+        '<div class="conf">' + pct + '% confidence</div>';
+      div.addEventListener("click", function(){
+        state.selectedCategory = cat;
+        renderCatChoices();
+        updateLivePreview();
+      });
+      wrap.appendChild(div);
+    });
+  }
+
+  // ---------------- Location ----------------
+  $("captureLocBtn").addEventListener("click", function(){
+    if(!navigator.geolocation){
+      $("locStatus").textContent = "Geolocation isn't available — enter coordinates manually.";
+      return;
+    }
+    $("locStatus").textContent = "Locating…";
+    navigator.geolocation.getCurrentPosition(function(pos){
+      state.lat = pos.coords.latitude;
+      state.lng = pos.coords.longitude;
+      $("latInput").value = state.lat.toFixed(5);
+      $("lngInput").value = state.lng.toFixed(5);
+      $("locStatus").textContent = "Location captured";
+      $("locStatus").classList.add("ok");
+      updateLivePreview();
+    }, function(){
+      $("locStatus").textContent = "Couldn't get your location — enter coordinates manually.";
+    }, { timeout: 8000 });
+  });
+  $("latInput").addEventListener("input", syncManualLoc);
+  $("lngInput").addEventListener("input", syncManualLoc);
+  function syncManualLoc(){
+    var lat = parseFloat($("latInput").value);
+    var lng = parseFloat($("lngInput").value);
+    if(!isNaN(lat) && !isNaN(lng)){
+      state.lat = lat; state.lng = lng;
+      $("locStatus").textContent = "Location set";
+      $("locStatus").classList.add("ok");
+    }
+    updateLivePreview();
+  }
+
+  // ---------------- Priority engine ----------------
+  $("descInput").addEventListener("input", updateLivePreview);
+
+  function computePriority(){
+    if(!state.selectedCategory) return null;
+    var base = CATEGORIES[state.selectedCategory].base; // 1 or 2
+    var desc = ($("descInput").value || "").toLowerCase();
+    var boost = 0;
+    URGENT_WORDS.forEach(function(w){ if(desc.indexOf(w) !== -1) boost++; });
+    var score = base + Math.min(boost, 2);
+    if(score >= 3) return "High";
+    if(score === 2) return "Medium";
+    return "Low";
+  }
+
+  function updateLivePreview(){
+    var priority = computePriority();
+    var pill = $("priorityPill");
+    if(priority){
+      pill.textContent = priority + " priority";
+      pill.style.background = PRIORITY_COLOR[priority];
+    } else {
+      pill.textContent = "— pick a category —";
+      pill.style.background = "#a9adb1";
+    }
+
+    // ticket preview
+    if(state.photoDataUrl){
+      $("ticketPhotoWrap").outerHTML = '<img class="ticket-photo" id="ticketPhotoWrap" src="' + state.photoDataUrl + '">';
+    }
+    var catInfo = state.selectedCategory ? CATEGORIES[state.selectedCategory] : null;
+    $("ticketMeta").innerHTML =
+      '<span class="tag">' + (state.selectedCategory ? (catInfo.icon + " " + state.selectedCategory) : "Category: —") + '</span>' +
+      '<span class="tag" style="' + (priority ? 'color:'+PRIORITY_COLOR[priority]+'; border-color:'+PRIORITY_COLOR[priority] : '') + '">Priority: ' + (priority || "—") + '</span>';
+    var desc = $("descInput").value.trim();
+    $("ticketDescPreview").textContent = desc ? desc : "No description added.";
+    $("ticketLocPreview").textContent = (state.lat!=null && state.lng!=null)
+      ? "Location: " + state.lat.toFixed(4) + ", " + state.lng.toFixed(4)
+      : "Location: not set";
+
+    var canSubmit = !!(state.photoDataUrl && state.selectedCategory && state.lat!=null && state.lng!=null);
+    $("submitBtn").disabled = !canSubmit;
+  }
+
+  // ---------------- Submit ----------------
+  $("submitBtn").addEventListener("click", function(){
+    var priority = computePriority();
+    var report = {
+      id: ticketId(),
+      category: state.selectedCategory,
+      photo: state.photoDataUrl,
+      lat: state.lat,
+      lng: state.lng,
+      description: $("descInput").value.trim(),
+      priority: priority,
+      status: "Reported",
+      upvotes: 0,
+      createdAt: new Date().toISOString()
+    };
+    state.reports.unshift(report);
+    saveReports();
+    renderLedger();
+    renderMapMarkers();
+    toast("Report " + report.id + " submitted");
+    resetForm();
+  });
+
+  function resetForm(){
+    state.photoDataUrl = null;
+    state.detectedCategory = null;
+    state.detectedConfidences = null;
+    state.selectedCategory = null;
+    state.lat = null; state.lng = null;
+    $("photoInput").value = "";
+    $("previewWrap").style.display = "none";
+    $("detectBox").style.display = "none";
+    $("descInput").value = "";
+    $("latInput").value = ""; $("lngInput").value = "";
+    $("locStatus").textContent = "No location captured yet";
+    $("locStatus").classList.remove("ok");
+    var thumb = document.getElementById("ticketPhotoWrap");
+    if(thumb){ thumb.outerHTML = '<div class="ticket-photo empty" id="ticketPhotoWrap">No photo yet</div>'; }
+    $("previewTicketNo").textContent = "CF-—";
+    updateLivePreview();
+  }
+
+  // ---------------- Persistence ----------------
+  function saveReports(){
+    window.storage.set(STORAGE_KEY, JSON.stringify(state.reports), true).catch(function(err){
+      console.error("Save failed", err);
+      toast("Couldn't save — your report is only visible in this session");
+    });
+  }
+  function loadReports(){
+    window.storage.get(STORAGE_KEY, true).then(function(res){
+      if(res && res.value){
+        try { state.reports = JSON.parse(res.value); } catch(e){ state.reports = []; }
+      }
+      renderLedger();
+      renderMapMarkers();
+    }).catch(function(){
+      state.reports = [];
+      renderLedger();
+    });
+  }
+
+  // ---------------- Ledger ----------------
+  $("filterCategory").addEventListener("change", renderLedger);
+  $("filterStatus").addEventListener("change", renderLedger);
+  $("filterPriority").addEventListener("change", renderLedger);
+  $("adminSwitch").addEventListener("click", function(){
+    state.adminMode = !state.adminMode;
+    $("adminSwitch").classList.toggle("on", state.adminMode);
+    renderLedger();
+  });
+
+  function filteredReports(){
+    var fc = $("filterCategory").value, fs = $("filterStatus").value, fp = $("filterPriority").value;
+    return state.reports.filter(function(r){
+      if(fc !== "all" && r.category !== fc) return false;
+      if(fs !== "all" && r.status !== fs) return false;
+      if(fp !== "all" && r.priority !== fp) return false;
+      return true;
+    });
+  }
+
+  function renderLedger(){
+    var list = $("ledgerList");
+    var reports = filteredReports();
+    if(reports.length === 0){
+      list.innerHTML = '<div class="empty-state"><div class="big">🗒️</div><div class="stencil" style="font-size:14px;">No reports match this view</div><p style="font-size:12.5px; margin-top:6px;">File the first report, or clear your filters.</p></div>';
+      return;
+    }
+    list.innerHTML = "";
+    reports.forEach(function(r){
+      var cat = CATEGORIES[r.category] || {color:"#888", icon:"❔"};
+      var row = document.createElement("div");
+      row.className = "row-card";
+
+      var thumbHtml = r.photo
+        ? '<img class="row-thumb" src="' + r.photo + '">'
+        : '<div class="row-thumb empty">' + cat.icon + '</div>';
+
+      var statusOptions = STATUS_ORDER.map(function(s){
+        return '<option value="'+s+'"'+(s===r.status?' selected':'')+'>'+s+'</option>';
+      }).join("");
+
+      row.innerHTML =
+        thumbHtml +
+        '<div class="row-main">' +
+          '<div class="rtitle"><span class="swatch" style="background:'+cat.color+'"></span>' + cat.icon + ' ' + r.category + ' <span class="mono" style="font-weight:400; color:var(--ink-soft); font-size:11px;">'+r.id+'</span></div>' +
+          '<div class="rmeta">' + fmtDate(r.createdAt) + ' · ' + r.lat.toFixed(4) + ', ' + r.lng.toFixed(4) + '</div>' +
+          (r.description ? '<div class="rdesc">' + escapeHtml(r.description) + '</div>' : '') +
+        '</div>' +
+        '<div class="row-status">' +
+          '<span class="pill" style="background:'+PRIORITY_COLOR[r.priority]+'">'+r.priority+'</span>' +
+          (state.adminMode
+            ? '<select class="status-select" data-id="'+r.id+'">' + statusOptions + '</select>'
+            : '<span class="tag">'+r.status+'</span>') +
+        '</div>' +
+        '<div class="row-actions">' +
+          '<button class="upvote" data-upvote="'+r.id+'">▲ '+r.upvotes+'</button>' +
+        '</div>';
+      list.appendChild(row);
+    });
+
+    list.querySelectorAll("[data-upvote]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var r = state.reports.find(function(x){ return x.id === btn.dataset.upvote; });
+        if(r){ r.upvotes++; saveReports(); renderLedger(); }
+      });
+    });
+    list.querySelectorAll(".status-select").forEach(function(sel){
+      sel.addEventListener("change", function(){
+        var r = state.reports.find(function(x){ return x.id === sel.dataset.id; });
+        if(r){ r.status = sel.value; saveReports(); renderLedger(); renderMapMarkers(); toast(r.id + " marked " + r.status); }
+      });
+    });
+  }
+  function escapeHtml(s){
+    var d = document.createElement("div");
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  // ---------------- Map ----------------
+  function buildMapChips(){
+    var wrap = $("mapChips");
+    wrap.innerHTML = "";
+    Object.keys(CATEGORIES).forEach(function(cat){
+      var c = CATEGORIES[cat];
+      var chip = document.createElement("div");
+      chip.className = "chip";
+      chip.innerHTML = '<span class="swatch" style="background:'+c.color+'"></span>' + c.icon + ' ' + cat;
+      chip.addEventListener("click", function(){
+        state.mapFilters[cat] = !state.mapFilters[cat];
+        chip.classList.toggle("off", !state.mapFilters[cat]);
+        renderMapMarkers();
+      });
+      wrap.appendChild(chip);
+    });
+  }
+
+  function initMapIfNeeded(){
+    if(state.map) { state.map.invalidateSize(); return; }
+    var center = [22.7196, 75.8577]; // Indore, as a sensible default center
+    if(state.reports.length){
+      center = [state.reports[0].lat, state.reports[0].lng];
+    }
+    state.map = L.map("map").setView(center, 12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19
+    }).addTo(state.map);
+    renderMapMarkers();
+  }
+
+  function renderMapMarkers(){
+    if(!state.map) return;
+    state.markers.forEach(function(m){ state.map.removeLayer(m); });
+    state.markers = [];
+    state.reports.forEach(function(r){
+      if(!state.mapFilters[r.category]) return;
+      var cat = CATEGORIES[r.category];
+      var icon = L.divIcon({
+        className: "",
+        html: '<div style="background:'+cat.color+';width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;"><span style="transform:rotate(45deg);font-size:13px;">'+cat.icon+'</span></div>',
+        iconSize: [26,26],
+        iconAnchor: [13,26]
+      });
+      var m = L.marker([r.lat, r.lng], { icon: icon }).addTo(state.map);
+      m.bindPopup(
+        '<strong>' + r.category + '</strong><br>' +
+        '<span class="mono">' + r.id + '</span><br>' +
+        'Priority: <strong>' + r.priority + '</strong> · Status: ' + r.status + '<br>' +
+        (r.description ? escapeHtml(r.description) + '<br>' : '') +
+        fmtDate(r.createdAt)
+      );
+      state.markers.push(m);
+    });
+  }
+
+  // ---------------- Init ----------------
+  buildMapChips();
+  loadReports();
+  updateLivePreview();
+})();
+</script>
+</body>
+</html>
